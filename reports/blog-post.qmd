@@ -1,0 +1,554 @@
+
+---
+title: "The effect of soil heating during prescribed fire  on soil seedbank diversity in old coastal sage scrub habitat."
+author: "Laura Dagg"
+date: last-modified
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+library(tidyverse)
+library(ggplot2)
+
+post_fire_data_clean <- read_csv("outputs/post_fire-data_clean.csv")
+```
+
+ 
+
+INTRODUCTION:
+
+Prescribed burning affects vegetation recovery and type conversion. This question matters to those of us who live in fire-prone regions like California. Prescribed fire is a common tool for reducing fuels, but the  relation to native plant recovery and vegetation type conversion are less well known. If a native habitat type convers to invasve grasses, it will have a higher ignition risk, a shorter fire return interval, lower biodiversity, lower carbon storage, and a myriad of other negative effects.  If we can understand if prescribed fire predicts post-fire vegetative dynamics, we can understand if prescribed fire matters for vegetative communities. We can also understand how prescribed fire may be best used to push communities in the direction we want it to go.Understanding how prescribed fire iimpacts the soil seedbank is the first step into determining patterns of vegetative recovery. My specific question is, Does shrub volume loss caculated from a LiDAR DSM model predict native seed-bank species richness post-fire? This topic relates to my own research investigating the impacts of prescribe fire on the soil seedbank and vegetative recovery. Work by Edith Allen has found that the native recovery of the soil seed-bank depends on the functional type of species present above-ground before the fire occurs. Their study concluded that the soil-seedbank is not robust enough to exhibit native vegetative recovery. (Allen et al., 2008)# Coastal sage scrub is a threatened habitat type with a myriad of ecosystem services such as carbon sequestration, habitat for endangered wildlife, and soil stabilization.  Like other california shrubland habitats,
+
+
+
+THE DATA:
+A. Textual Description
+  I collected this data in a controlled greenhouse study. I collected 12 soil samples along 4 transect lines in two soil types, at Sedgwick reserve before and after fire. All collected soil samples were sieved to remove rocks and organic litter, then underwent a cold stratification. All samples were standardized to the same volume, mixed with a potting mix, and placed in trays in the UCSB research greenhouse. Because half of the pre-fires samples received an additional treatment and were thus divided, the post-fire samples were divided into a A and B group but had no additional treatment. The trays were grown out over a 9 month period, rotated regulary, and watered in the same fashion. Once a seedling germinated it was either identified or outplanted until it could be identified. Each germinant was identified to the lowest taxonomic level and counted.  The temperature data is linked in the repo and contains the thermocouple pyrometer, and lidar_dsm_60 values. For the purpose of this post, I seek to explore whether shrub volume loss calculated from lidar data in a 60 cm reaidus around each seedbank sample is a valid predictor of seedbank diversity. In this study the explanatory variable will be absolute shrub volume loss which is calcualted with a LiDAR digtital, which has been shown in previous work to be correlated with soil heating.  The response variable will be native species richness. The link to the raw data is here:
+
+https://docs.google.com/spreadsheets/d/19kLHMWoknpkhNA_IvsnMrHsn5K4n5j7g7kRd4n3anmE/edit?usp=sharing 
+
+If you choose to examine the raw data, please notee that oe row in the data represents one sample, with the columns representing the species richness, species abundance, where values in that column are the calcualted values for those traits. There are a total of 48 rows. The LiDAR DSM60 data has been bound to the seedbank data set in the "post_fire_data_clean dataset". 
+
+B. Graphical Description
+Looking at the cleaned dataset, we see that there are 12 values for lidar DSM 60 missing for one of the plots. This is because after fire, the drone was not able to fly over this plot and collect the post fire vegetation data necessary for the volume loss calculation. Hence in future analyses that plot will be excluded from GLM's as there is no data for the predictive variable for that plot. 
+
+```{r}
+post_fire_data_clean <- read_csv("/home/ldagg/eds222/EDS222-finalproject-CSS-Seedbank-Dagg/outputs/post_fire-data_clean.csv")
+summary(post_fire_data_clean$lidar_dsm_60)
+summary(post_fire_data_clean$native_richness)
+
+```
+
+Looking at the lidar_dsm_60 data, our proxy for soil heating, we can see that different plots had different distributions and average shrub volume loss. Directing our attention specifically to the figure below, plot "ch11" has the highest average shrub volume loss and the greatest distribuution of values.
+
+```{r}
+summary(post_fire_data_clean$lidar_dsm_60)
+
+ggplot(post_fire_data_clean, aes(x= plot, y= lidar_dsm_60)) +
+  stat_boxplot(geom = "errorbar", width = 0.5) +
+  geom_boxplot(aes(fill = plot), width = 0.5)  +
+   scale_fill_manual(values = c("ch10"="lightblue","ch11"="lightgreen","sh14"="lightcoral")) +
+  theme_minimal() +
+  labs(
+    title = "Shrub volume loss values from DSM for each plot"
+  )
+```
+
+Next looking at the histogram of post fire total richenss, we can see that the data post fire total species richness data is heavily positively skewed. Additionally from the histogram we can see that the total species richness are counts, and are discrete. My response variable is discrete as it is count data. Both species richness and abundance are discrete count data that can only be postive, bounded from 0 to Infiniity. Total species richness and abundance include all seedlings post fire, and is not divided up by native or non-native species status. Although we will dive into these different groups shortly, all those grouped values fall within the "total" category. 
+
+```{r}
+ggplot(post_fire_data_clean, aes(x = total_richness)) +
+  geom_histogram() +
+  labs(
+    title = "Histogram of Post-Fire Total Seedbank Species Richness",
+    x = "Total Species Richness",
+    y = "Frequency"
+  ) +
+  theme_classic()
+
+ggplot(post_fire_data_clean, aes(x = total_abundance)) +
+  geom_histogram() +
+  labs(
+    title = "Histogram of Post-Fire Total Seedbank Species Abundance",
+    x = "Total Species Abundance",
+    y = "Frequency"
+  ) +
+  theme_classic()
+```
+
+C. Causal Relationships
+
+In order to create falsifiable hypothesis that test a valid claim informed by biological knowledge, I will create a DAG to help visualize the  relationships between variables. Soil type could potentially affect both soil heating and seedbank richness, making it a counfounder.  This is because soil type is a classification of soils where each type has different traits. Different soil types  have various textures, moisture, and structure. All these traits can effect the conduction of heat through the soil column, and thus the the mortality effect of soil heating on species richness in the seedbank. Also lidar dsm 60 is basically a measurment of canopy volume loss, and it is possible that the size of shrubs ( the canopy) is in part driven by soil types and the differeing traits that can affect plant fitness in the two soil types.
+In the DAG below, soil heating measured as lidar_dsm_60 should afffect species richness in the soil seedbank, because at certain degrees of soil heating there is mortality of seeds in the seedbank.Soiltype can have an effect on total seedbank species richness as soil type affects plant growth and fitness, thus controlling seed rain into the seedbank. Plot is a random effect that can effect species richness, beccause there might be spatial differences in the density of plants before fire and thus the amonut of seeds in the seedbank. Plot is a random effect.
+ Becaue data is highly right skewed count data with a non-normal distribution of residuals, I will probably use a poisson family GLM, depending on the variance and mean of the residuals. I will include  soil type and lidar_dsm_60 as predictors in my model. Soil type is potentially a  confounding variable as it can impact soil heating, and soil heating is the predictors whose 
+effect I want to  test. 
+
+```{r}
+library(DiagrammeR)
+
+mermaid("flowchart LR
+  lidar_dsm_60 --> Richness
+  lidar_dsm_60 <-- soiltype --> Richness
+  plot --> Richness
+  
+")
+```
+
+D. Hypothesis
+
+If native and invasive seeds have a different soil heating mortality  threshold. then soil heating will predict both native and non-native seedbank diversity in different directions. 
+#Beta_1 The estimate of the effect of lidar_dsm_60 on native richness will be + and for non-native abundance it will be -.
+
+H0: Beta_1 = Beta_2 = 0
+HA: Beta_1 = +, Beta_2 = -
+
+Before getting into our specific linear models and hypothesis testing, we can visualze the general relationship between our proxy for soil heating and total species richness.  There is a lot of variance in this data set but it looks like there is a negative association between the LiDAR DSM 60 and total species richness. If more data existed I think there would be less variance of points, and a clearer direction of the points. 
+
+```{r}
+post_fire_data_clean$lidar_dsm_60 <- as.numeric(post_fire_data_clean$lidar_dsm_60)
+ggplot(post_fire_data_clean, aes(x=total_richness, y=lidar_dsm_60, color = plot)) +
+  geom_point() +
+  theme_classic() +
+  labs(
+    title = "Scatterplot of soil heating and total species richness."
+  )
+```
+
+
+THE MODEL:
+
+A. Model selection for the GLM
+All of the post fire communnity diversity data (total richness, total abundance, native richenss, native abundance, non-native richness, non-native abundance) are all postive discrete count data. So I will verify that each data set is non-normally distributed, run a poisson model, check for overdisperion, then move to a negative binomial if the mean of the residuals does not equal the variaance of the residuals. My process for model selection for each community diversity data set is visualizing normality using a QQ plot, run appropriate model for postive count data if non-normal, check for overdispersion, select model, then use anova to pick between an addtive and interactive model, as we don't know if soil type modifies the effect of fire on seedbank community diversity. I will first examine total species richness as an example, before moving into native species richness, non-native species richness, native richness, and non-native abundance. 
+
+B. Total Species Richness Negative Binomial Model Statistical Notation
+
+y = NegBin(μ,θ)
+log(μ)= beta_0 + beta1(x)
+
+total_richness = NegBin(μ,θ)
+log(μ)= beta_0 + beta1(lidar_dsm_60) + beta_2(shedd)
+
+beta_0 = The total species richness value in Chamise soils when lidar_dsm_60 =0. 
+beta_1 = The coefficent for lidar_dsm_60
+beta_2 = The coefficient for the categorical predictor, soil type. Chamise soil type is the reference level. 
+
+C. Total Species Richness Negative Binomial GLM Interpretation
+
+```{r}
+
+library(MASS)
+library(AER)
+library(vegan)
+
+qqnorm(post_fire_data_clean$total_richness)
+qqline(post_fire_data_clean$total_richness)
+
+m_rich <- glm(total_richness ~ lidar_dsm_60 + soiltype, data = post_fire_data_clean, family = poisson(link = "log"))
+
+summary(m_rich)
+dispersiontest(m_rich)
+```
+
+So because my  data does not folllow along the line of the QQ plot, it is non-normal. To address this I will select a poisson family GLM that does not assume normality. However after running the poisson model I applied the dispersion test which tests the assumption that your model is equidispered, or that the mean equal the variance. Because my disperion test yielded a non-significant p-value, I fail to reject the null hypothesis that the mean does not equal the variance. Thus, I shall run a negative binomial model that does not assume the mean of the residuals equals the variance. 
+
+```{r}
+
+
+m_t_rich.nb.a <- glm.nb(total_richness ~ lidar_dsm_60 + soiltype, data = post_fire_data_clean)
+summary(m_t_rich.nb.a )
+
+m_t_rich.nb.i <-glm.nb(total_richness ~ lidar_dsm_60*soiltype, data = post_fire_data_clean)
+summary(m_t_rich.nb.i)
+
+anova(m_t_rich.nb.i, m_t_rich.nb.a)
+
+
+```
+
+
+Lastly, I run an anova on my negative binomial addtive and interactive model, and find that I fail to reject the null hypothesis that there is no interaction. Therefore the addtive negative binomial model is sufficient for my hypothesis.
+
+```{r}
+exp(coef(summary(m_t_rich.nb.a )))
+
+```
+
+Interpreting the model coefficients we see that soil type alone is a significant predictor of toal species richness, where holding lidar dsm 60 constant, the shedd soil type will have 1.8 more total species in the shedd soil type than the chamise soil type holding lidar_dsm_60 constant. There is a standerd error of 1.2 total species.  Lidar DSM 60 was not a signfiicant predictor in the model, indicating that there is a 65% chance that the observed relationship between lidar dsm 60 and total species richness is due to chance. 
+
+To visualize these relationships, I will display a scatter plot as well as a violin plot to show how lidar is not a significant predictor, but soil type is. 
+
+```{r}
+
+post_fire_data_clean %>%
+ggplot(aes(x=soiltype, y= total_richness, fill = soiltype)) +
+  geom_violin(width = 1.4) +
+  geom_boxplot( width=0.1, color = "grey", alpha = 0.2) +
+    theme_classic() +
+    theme(
+      legend.position="none",
+      plot.title = element_text(size=11)
+    ) +
+    labs(
+    title ="Violin plot for post-fire seed bank richness between soil type.",
+    x = "Soil Type",
+    y = "Total Species Richness"
+    )+
+    scale_fill_manual(values = c("#B6DBFF", "#490092")) +
+  annotate("segment", x = 1, xend = 2,
+           y = 15, yend = 15, linewidth = 0.5) +
+
+
+  annotate("segment", x = 1, xend = 1,
+           y = 14.5, yend = 15, linewidth = 0.5) +
+  annotate("segment", x = 2, xend = 2,
+           y = 14.5, yend = 15, linewidth = 0.5) +
+  annotate("text", x = 1.5, y = 15.5,
+           label = "*", size = 6)
+    
+
+
+
+# predict function plot 
+library(tidyverse)
+
+grid <- expand_grid(
+  lidar_dsm_60 = seq(min(post_fire_data_clean$lidar_dsm_60, na.rm = TRUE),
+                     max(post_fire_data_clean$lidar_dsm_60, na.rm = TRUE),
+                     length.out = 100),
+  soiltype = unique(post_fire_data_clean$soiltype)
+)
+
+grid$total_richness <- predict(m_t_rich.nb.a, newdata = grid, type = "response")
+
+
+
+ggplot(post_fire_data_clean, aes(x = lidar_dsm_60, y = total_richness, fill = soiltype)) +
+  geom_point(shape = 21, size = 2.5, alpha = 0.7, color = "black") +
+  geom_line(data = grid, aes(x = lidar_dsm_60, y = total_richness, color = soiltype), linewidth = 1.5) +
+  labs(
+    x = "LiDAR DSM 60",
+    y = "Total richness",
+    fill = "Soil type",
+    color = "Soil type"
+  ) +
+  scale_fill_manual(values = c("#B6DBFF", "#490092")) +
+  scale_color_manual(values = c("#B6DBFF", "#490092")) +
+  theme_classic()
+
+
+```
+
+D. Native Species Richness Negative Binomial Model Statistical Notation
+
+y = NegBin(μ,θ)
+log(μ)= beta_0 + beta1(x)
+
+native_richness = NegBin(μ,θ)
+log(μ)= beta_0 + beta1(lidar_dsm_60) + beta_2(shedd)
+
+beta_0 = The Native species richness value in Chamise soils when lidar_dsm_60 =0. 
+beta_1 = The coefficent for lidar_dsm_60
+beta_2 = The coefficient for the categorical predictor, soil type. Chamise soil type is the reference level. 
+
+E. Native  Species Richness Negative Binomial GLM Interpretation
+
+So because my  native species richness data does not folllow along the line of the QQ plot, it is non-normal. To address this I will select a poisson family GLM that does not assume normality. However after running the poisson model I applied the dispersion test which tests the assumption that your model is equidispered, or that the mean equal the variance. Because my disperion test yielded a non-significant p-value (p=0.676) I fail to reject the null hypothesis that the mean does not equal the variance. Thus, I shall run a negative binomial model that does not assume the mean of the residuals equals the variance. 
+```{r}
+qqnorm(post_fire_data_clean$native_richness)
+qqline(post_fire_data_clean$native_richness)
+
+p.native_richness <- glm(native_richness ~ lidar_dsm_60 + soiltype, data = post_fire_data_clean, family = poisson)
+
+summary(p.native_richness)
+
+exp(coef(p.native_richness))
+
+dispersiontest(p.native_richness)
+
+native_richness_i <- glm.nb(native_richness ~ lidar_dsm_60*soiltype, data = post_fire_data_clean)
+native_richness_a <- glm.nb(native_richness ~ lidar_dsm_60 + soiltype, data = post_fire_data_clean)
+anova(native_richness_a, native_richness_i)
+
+
+```
+
+Lastly, I run an anova on my negative binomial addtive and interactive model, and find that I fail to reject the null hypothesis that there is no interaction. Therefore the addtive negative binomial GLM is sufficient to test if lidar dsm 60 or soil type predict native species richness in the post fire soil seedbank. 
+```{r}
+
+summary(native_richness_a)
+exp(coef(summary(native_richness_a)))
+
+```
+Interpreting the model coefficients we see that soil type alone is a significant predictor of toal species richness, where holding lidar dsm 60 constant, the shedd soil type will have 1.05 more native species richness than the chamise soil type. Lidar DSM 60 was not a signfiicant predictor in the model, indicating that there is a 95% chance that the observed relationship between lidar dsm 60 and total species richness is due to chance. 
+
+To visualize these relationships, I will display a scatter plot as well as a violin plot to show how lidar is not a significant predictor, but soil type is. It is clear from this scatter plot that there is no relationship between lidar dsm 60 and native species richness, as the line is very flat. It is a bit hard to visualize the difference in native species richenss between soil types, hence the violin plot. The violin plot shows there is a significant difference in native species richness betweenthe two soil types, and you can see that the average values and distribution values are different for the two soil types. Holding lidar dsm 60 constant, there is a 1.3 increase in native species between in the shedd vs. the chamise soil type with a  standard error of 1.5 species.
+
+```{r}
+
+post_fire_data_clean %>%
+ggplot(aes(x=soiltype, y= (native_richness), fill = soiltype)) +
+  geom_violin(width = 1.4) +
+  geom_boxplot( width=0.1, color = "grey", alpha = 0.2) +
+    theme_classic() +
+    theme(
+      legend.position="none",
+      plot.title = element_text(size=11)
+    ) +
+    labs(
+    title ="Violin plot for post-fire Native seed bank Richness between soil type.",
+    x = "Soil Type",
+    y = " Native Species Richness"
+    )+
+    scale_fill_manual(values = c("#B6DBFF", "#490092")) +
+  annotate("segment", x = 1, xend = 2,
+           y = 15, yend = 15, linewidth = 0.5) +
+
+  annotate("segment", x = 1, xend = 1,
+           y = 14.5, yend = 15, linewidth = 0.5) +
+  annotate("segment", x = 2, xend = 2,
+           y = 14.5, yend = 15, linewidth = 0.5) +
+
+  annotate("text", x = 1.5, y = 15.5,
+           label = "*", size = 6)
+
+           #scatter plot 
+grid <- expand_grid(
+  lidar_dsm_60 = seq(min(post_fire_data_clean$lidar_dsm_60, na.rm = TRUE),
+                     max(post_fire_data_clean$lidar_dsm_60, na.rm = TRUE),
+                     length.out = 100),
+  soiltype = unique(post_fire_data_clean$soiltype)
+)
+
+grid$native_richness <- predict(native_richness_a, newdata = grid, type = "response")
+
+
+
+ggplot(post_fire_data_clean, aes(x = lidar_dsm_60, y = native_richness, fill = soiltype)) +
+  geom_point(shape = 21, size = 2.5, alpha = 0.7, color = "black") +
+  geom_line(data = grid, aes(x = lidar_dsm_60, y = native_richness, color = soiltype), linewidth = 1.5) +
+  labs(
+    x = "LiDAR DSM 60",
+    y = "Native Richness",
+    fill = "Soil type",
+    color = "Soil type"
+  ) +
+  scale_fill_manual(values = c("#B6DBFF", "#490092")) +
+  scale_color_manual(values = c("#B6DBFF", "#490092")) +
+  theme_classic()
+
+```
+
+
+F. Non-native Species Richness Negative Binomial Model Statistical Notation
+
+y = NegBin(μ,θ)
+log(μ)= beta_0 + beta1(x)
+
+non-native_richness = NegBin(μ,θ)
+log(μ)= beta_0 + beta1(lidar_dsm_60) + beta_2(shedd)
+
+beta_0 = The non-native  species richness value in chamise soils when lidar_dsm_60 =0. 
+beta_1 = The coefficent for lidar_dsm_60
+beta_2 = The coefficient for the categorical predictor, soil type. Chamise soil type is the reference level. 
+
+G. Non-native  Species Richness Negative Binomial GLM Interpretation
+
+So because my non-native species richness data does not folllow along the line of the QQ plot, it is non-normal.  Looking at the QQ plot we can see that there are a limited amount of data points in the non-native species richness data set. To address this I will select a poisson family GLM that does not assume normality. However after running the poisson model I applied the dispersion test which tests the assumption that your model is equidispered, or that the mean equal the variance. Because my disperion test yielded a non-significant p-value (p=0.7738) I fail to reject the null hypothesis that the mean does not equal the variance. Thus, I shall run a negative binomial model that does not assume the mean of the residuals equals the variance. 
+```{r}
+qqnorm(post_fire_data_clean$nonnative_richness)
+qqline(post_fire_data_clean$nonnative_richness)
+
+nonnative_richness_a <- glm(nonnative_richness ~ lidar_dsm_60 + soiltype, data = post_fire_data_clean, family = poisson)
+
+dispersiontest(nonnative_richness_a)
+
+nonnative_richness_i <- glm.nb(nonnative_richness ~ lidar_dsm_60*soiltype, data = post_fire_data_clean)
+nonnative_richness_a <- glm.nb(nonnative_richness ~ lidar_dsm_60 + soiltype, data = post_fire_data_clean)
+anova(nonnative_richness_a, nonnative_richness_i)
+```
+
+
+Lastly, I run an anova on my negative binomial addtive and interactive model, and find that I fail to reject the null hypothesis that there is no interaction (p=0.32) Therefore the addtive negative binomial GLM is sufficient to test if lidar dsm 60 or soil type predict native species richness in the post fire soil seedbank. 
+
+```{r}
+
+summary(nonnative_richness_a)
+exp(coef(summary(nonnative_richness_a)))
+```
+
+
+Interpreting the model coefficients we see that neither lidar dsm 60 or soil type are significant predictors of non-native species richness. This lack of signifcance could be due to the lack of data, and the fact that thwere was a very low distribution of values for non-native species richness in the post fire soil seedbank.  When visualizing this data on a scatter plot the lack of a predictive relationship between either soil type or lidar dsm 60 values on non-native species richness becomes more apparent. It also becomes apparent there are a lot of zeroes in this data set and the richness values are never greater than two. There are alot of zero non-native species richenss values even at the highest end of lidar dsm 60, indicating that soil heating measured this way doesn't show an effect on non-native species richness.  
+
+
+```{r}
+
+ggplot(post_fire_data_clean, aes(x = lidar_dsm_60, y = nonnative_richness, fill = soiltype)) +
+  geom_point(shape = 21, size = 2.5, alpha = 0.7, color = "black") +
+
+  labs(
+    x = "LiDAR DSM 60",
+    y = "Non-native Richness",
+    fill = "Soil type",
+    color = "Soil type"
+  ) +
+  scale_fill_manual(values = c("#B6DBFF", "#490092")) +
+  scale_color_manual(values = c("#B6DBFF", "#490092")) +
+  theme_classic()
+
+
+```
+
+H. Native  Species Abundance Poisson Statistical Notation
+
+y = Poission(λ)
+log(λ)= beta_0 + beta1(x)
+
+native_abundance = Poission(λ)
+log(λ)= beta_0 + beta1(lidar_dsm_60) + beta_2(shedd)
+
+beta_0 = The native abundance value  in chamise soils when lidar_dsm_60 =0. 
+beta_1 = The coefficent for lidar_dsm_60
+beta_2 = The coefficient for the categorical predictor, soil type. Chamise soil type is the reference level. 
+
+I. Native species abundance Poisson GLM Interpretation
+
+So because my native species abundance data does not folllow along the line of the QQ plot, it is non-normal.  To address this I will select a poisson family GLM that does not assume normality. However after running the poisson model I applied the dispersion test which tests the assumption that your model is equidispered, or that the mean equal the variance. Because my disperion test yielded a significant p-value (p=0.0.02) I reject the null hypothesis that the mean does not equal the variance. Thus, I shall run poisson model.
+
+```{r}
+qqnorm(post_fire_data_clean$native_abundance)
+qqline(post_fire_data_clean$native_abundance)
+
+p.native_abundance_a <- glm(native_abundance~ lidar_dsm_60 + soiltype, data = post_fire_data_clean, family = poisson)
+
+dispersiontest(p.native_abundance_a)
+
+p.native_abundance_i<- glm.nb(native_abundance~ lidar_dsm_60*soiltype, data = post_fire_data_clean)
+```
+
+ Lastly, I run an anova on my poisson addtive and interactive model, and find that I reject the null hypothesis that there is no interaction (p=0.0.02) Therefore the interactive poisson GLM is best to test if lidar dsm 60 or soil type predict native species abundance in the post fire soil seedbank. 
+
+```{r}
+anova(p.native_abundance_a,p.native_abundance_i)
+anova(p.native_abundance_a,
+      p.native_abundance_i,
+      test = "Chisq")
+
+summary(p.native_abundance_i)
+```
+
+Interpreting the model coefficients we see that neither lidar dsm 60 or soil type are significant predictors of native abundance.  When visualizing this data on a scatter plot there seems to be some type of difference in native abundance between the shedd and chamise soil types, but because there is still overlap, it is not unreasonable for soil type to not be a sigfnificant predictor. Lidar DSM 60 or the interaction between LiDAR DSM 60 was not a significant predictor for native abundnace. Interestingly the sign of the esimate changed when including the interaction of lidar and soil type. Native abundance declines by 2.8 for every increase in Lidar values, but when the interaction of soil type and lidar are examined, for every one unit increse in lidar per soil type there is a 10 abundance account increase in native abundance in the shedd soil type. This relationship is not signifcant, potentially due to a lack of data, but it is intersesting to see that soil type may modify the relationsihp soil heating has on native abundance. 
+
+
+```{r}
+
+ggplot(post_fire_data_clean, aes(x = lidar_dsm_60, y = log(native_abundance), fill = soiltype)) +
+  geom_point(shape = 21, size = 2.5, alpha = 0.7, color = "black") +
+  labs(
+    x = "LiDAR DSM 60",
+    y = "Log Native Abundance",
+    fill = "Soil type",
+    color = "Soil type"
+  ) +
+  scale_fill_manual(values = c("#B6DBFF", "#490092")) +
+  scale_color_manual(values = c("#B6DBFF", "#490092")) +
+  theme_classic()
+
+```
+
+
+
+J. Non-native  Species Abundance Negative Binomial Model Statistical Notation
+
+y = NegBin(μ,θ)
+log(μ)= beta_0 + beta1(x)
+
+native_abundance = NegBin(μ,θ)
+log(μ)= beta_0 + beta1(lidar_dsm_60) + beta_2(shedd)
+
+beta_0 = The native abundance value  in chamise soils when lidar_dsm_60 =0. 
+beta_1 = The coefficent for lidar_dsm_60
+beta_2 = The coefficient for the categorical predictor, soil type. Chamise soil type is the reference level. 
+
+K. Native species abundance Poisson GLM Interpretation
+
+So because my native species abundance data does not folllow along the line of the QQ plot, it is non-normal.  To address this I will select a poisson family GLM that does not assume normality. However after running the poisson model I applied the dispersion test which tests the assumption that your model is equidispered, or that the mean equal the variance. Because my disperion test yielded a non-significant p-value (p=0.0.07) I fail to reject the null hypothesis that the mean does not equal the variance. Thus, I shall run a negative binomial  model.
+
+```{r}
+qqnorm(post_fire_data_clean$nonnative_abundance)
+qqline(post_fire_data_clean$nonnative_abundance)
+
+nonnative_abundance_a <- glm(nonnative_abundance ~lidar_dsm_60 + soiltype, data = post_fire_data_clean, family = poisson)
+
+
+dispersiontest(nonnative_abundance_a)
+```
+
+
+ Lastly, I run an anova on my negativa binomial  addtive and interactive model, and find that I fail to reject the null hypothesis that there is no interaction (p=0.99) Therefore the addtive NG GLM is best to test if lidar dsm 60 or soil type predict non-native species abundance in the post fire soil seedbank. 
+```{r}
+
+
+nonnative_abundance_i <- glm(nonnative_abundance ~lidar_dsm_60*soiltype, data = post_fire_data_clean, family = poisson)
+anova(nonnative_abundance_a,nonnative_abundance_i)
+
+summary(nonnative_abundance_a)
+exp(coef(summary(nonnative_abundance_a)))
+```
+
+Interpreting the model coefficients we see that lidar dsm 60, but not soil type signifcantly predicts non-native abuancance. This means that for every one unit increase in lidar dsm 60, non-native abundance increases by 6.8 counts with a stndard error of 2.2 counts. This is not what I expected, as I thought that beta_1 in this model would be negative. However this is one of the only seedbank commmunities that is signifcantly predicted by lidar dsm 60, and its sign is in the opposite direction of what I expected. Additionally, soil type is not a signifcant predictor for non-native abundance, but signficantly predicts seedbank diversity for every other community type. Looking at the figure, we can see that there is a clear predicted and positive relationship between non-native abundance and lidar dsm 60. 
+
+```{r}
+
+
+# scatter plot 
+grid <- expand_grid(
+  lidar_dsm_60 = seq(min(post_fire_data_clean$lidar_dsm_60, na.rm = TRUE),
+                     max(post_fire_data_clean$lidar_dsm_60, na.rm = TRUE),
+                     length.out = 100),
+  soiltype = unique(post_fire_data_clean$soiltype)
+)
+
+grid$nonnative_abundance <- predict(nonnative_abundance_a, newdata = grid, type = "response")
+
+
+
+ggplot(post_fire_data_clean, aes(x = lidar_dsm_60, y = log(nonnative_abundance), fill = soiltype)) +
+  geom_point(shape = 21, size = 2.5, alpha = 0.7, color = "black") +
+  geom_line(data = grid, aes(x = lidar_dsm_60, y =log(nonnative_abundance), color = soiltype), size = 1.5) +
+  labs(
+    x = "LiDAR DSM 60",
+    y = "Log non-native Abundance",
+    fill = "Soil type",
+    color = "Soil type"
+  ) +
+  scale_fill_manual(values = c("#B6DBFF", "#490092")) +
+  scale_color_manual(values = c("#B6DBFF", "#490092")) +
+  theme_classic()
+
+
+
+```
+
+
+INFERENCE CONCLUSION:
+Our proxy for soil heating, lidar dsm 60, was only predictive of non-native abudance, and the sign of beta_1 was postive, the opposite of what I expected from my GLM. This indicated that soil heating measured as shrub volume loss, is predcitive of some community diversity metrics, but the postive association is opposite of what I thought I would see. Additionally, soil type was a consistent predicter, with shedd soils having an increased total nad native species richness. Although my model examining the interaction between sol type and lidar dsm 60, was not signfifcant, it was interesting that it indicated a different relationship between lidar dsm 60 and native abundance per soil type. Future work should gather seedbank data in multiple plots of different soil types to test if soil heating has different affects on seedbank community diversity dependend on soil type. 
+
+References:
+
+  Elizabeth A. Allen, Jeanne C. Chambers, Robert S. Nowak "Effects of a spring prescribed burn on the soil seed bank in sagebrush steppe exhibiting pinyon-juniper expansion," Western North American Naturalist, 68(3), 265-277, (1 September 2008)
+
+ Levine, Alice E. "COS 72-4: Evaluating prescribed burn methods for controlling invasive Bromus diandrus, ripgut bromegrass." The 93rd ESA Annual Meeting. 2008.
+
+ Garrambone, Matthew Scot. Germination Characteristics of Coastal Sage Scrub Plant Species. MS thesis. University of California, Irvine, 2018.
