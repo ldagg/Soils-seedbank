@@ -3,6 +3,11 @@
 # Author: Laura Dagg
 # EDS222 Final Project 
 ---------------------------------
+## Published Blog Post
+
+Read the published project blog post here:
+
+[The effect of soil heating during prescribed fire on soil seedbank diversity](https://ldagg.github.io/Soils-seedbank/reports/blog-post.html )
 
 # Project Description
 ---------------------------------
